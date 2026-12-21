@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import DamiCore
+import os
 
 /// One finished dictation.
 struct Dictation: Codable, Identifiable, FetchableRecord, MutablePersistableRecord, Equatable {
@@ -133,6 +134,7 @@ final class Store: ObservableObject {
     static let recentLimit = 50
 
     private let db: DatabaseQueue
+    private let log = Logger(subsystem: "io.github.giojung97.dami", category: "learn")
     private let directory: URL
     /// The database couldn't open. Everything on disk looks orphaned then, so nothing there gets deleted.
     private let isInMemoryFallback: Bool
@@ -407,29 +409,93 @@ final class Store: ObservableObject {
         }
     }
 
-    /// After a fix seen in another app: a suggestion once the same fix has been seen enough times, on a word Whisper was unsure
-    /// of. It waits in Dictionary › Suggestions.
-    func suggestFromAutoFix(before: String, after: String, dictation: Dictation) {
-        guard let pair = FixSuggestion.from(before: before, after: after),
-              AutoFix.signal(before: before, after: after) == .substitution else { return }
-        if replacements.contains(where: { $0.find == pair.find && $0.replace == pair.replace }) { return }
-        if suggestions.contains(where: { $0.find == pair.find && $0.replace == pair.replace }) { return }
-        let words = dictation.wordsJSON
-            .flatMap { try? JSONDecoder().decode([Transcriber.Word].self, from: Data($0.utf8)) }?
-            .map { (word: $0.word, probability: $0.probability) } ?? []
-        guard AutoFix.wasUnsure(of: pair.find, words: words) else { return }
-        let seen = (try? db.read { db in
-            try Row.fetchAll(db, sql: "SELECT beforeText, afterText FROM edit WHERE source = 'auto'")
-        })?.filter { FixSuggestion.from(before: $0["beforeText"], after: $0["afterText"]) == pair }.count ?? 0
-        guard seen >= AutoFix.repeatsToSuggest else { return }
-        var row = Suggestion(
-            find: pair.find, replace: pair.replace, status: .pending, source: "auto", createdAt: Date(), dictationId: dictation.id
-        )
-        do {
-            try db.write { db in try row.insert(db) }
-        } catch {
-            HealthCounter.count(.historySaveFailed)
-            return
+    // MARK: Sent prompts (v1.2 M3)
+
+    /// Dictations not yet compared with what was sent, whose window to send has closed: id, time and the text shown now.
+    func dictationsToCompareWithSent(closedBefore date: Date) -> [(id: Int64, createdAt: Date, text: String)] {
+        let rows = (try? db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT id, createdAt, coalesce(fixedText, finalText) AS text FROM dictation
+                WHERE createdAt < ? AND id NOT IN (SELECT dictationId FROM pasteWatch WHERE outcome = 'sent')
+                ORDER BY createdAt
+                """, arguments: [date])
+        }) ?? []
+        return rows.map { (id: $0["id"], createdAt: $0["createdAt"], text: $0["text"]) }
+    }
+
+    /// Saves how a dictation compared with what was sent: the fix if words changed, and a numbers-only row either way, so it's
+    /// compared once. `found` is false when no sent prompt held it.
+    func recordSent(dictationId: Int64, comparedText: String, sentText: String?, found: Bool) {
+        var endedBy = found ? "unchanged" : "notFound"
+        if let sentText,
+           let dictation = try? db.read({ try Dictation.fetchOne($0, id: dictationId) }),
+           dictation.displayText == comparedText,
+           fix(dictation, to: sentText, source: "sent") {
+            endedBy = "edited"
+        }
+        recordPasteWatch(dictationId: dictationId, outcome: "sent", endedBy: endedBy, secondsToEdit: nil)
+    }
+
+    // MARK: Learning (v1.2 M3)
+
+    /// Learns from every fix so far, from any source, with no approval step: a change that sounds like what Whisper wrote and that
+    /// the user's history doesn't contradict becomes a replacement, listed under Learned with Undo. Text only, so it runs at once.
+    /// Returns how many were learned.
+    @discardableResult
+    func learnFromFixes() -> Int {
+        guard AppSettings.shared.learnFromFixes, unavailableReason == nil else { return 0 }
+        guard let data = try? db.read({ db -> (edits: [Row], correct: [Row]) in
+            let edits = try Row.fetchAll(db, sql: "SELECT dictationId, beforeText, afterText FROM edit ORDER BY id")
+            // Text the user let stand: sent or kept unchanged, marked as said, or their own fix.
+            let correct = try Row.fetchAll(db, sql: """
+                SELECT id, coalesce(confirmedText, fixedText, finalText) AS text FROM dictation
+                WHERE fixedText IS NOT NULL OR confirmedAt IS NOT NULL
+                   OR id IN (SELECT dictationId FROM pasteWatch WHERE outcome = 'unchanged' OR (outcome = 'sent' AND endedBy = 'unchanged'))
+                """)
+            return (edits, correct)
+        }) else { return 0 }
+
+        var found: [String: (candidate: LearnedFix.Candidate, dictations: Set<Int64>)] = [:]
+        for row in data.edits {
+            let id: Int64 = row["dictationId"]
+            for candidate in LearnedFix.candidates(before: row["beforeText"], after: row["afterText"]) {
+                let key = candidate.find + "\u{1F}" + candidate.replace
+                found[key, default: (candidate, [])].dictations.insert(id)
+            }
+        }
+        let correct = data.correct.map { (id: $0["id"] as Int64, text: $0["text"] as String) }
+        var learned = 0
+        for (candidate, dictations) in found.values.sorted(by: { $0.candidate.find < $1.candidate.find }) {
+            let texts = correct.filter { !dictations.contains($0.id) }.map(\.text)
+            guard case .apply(let find, let replace) = LearnedFix.decide(candidate, seen: dictations.count, correctTexts: texts) else { continue }
+            // Answered before (undone, declined, or offered), or a rule of the user's own for the same words: left alone.
+            if suggestions.contains(where: { $0.find == find && $0.replace == replace }) { continue }
+            if replacements.contains(where: { $0.find.lowercased() == find.lowercased() }) { continue }
+            var row = Suggestion(find: find, replace: replace, status: .accepted, source: "learned", createdAt: Date(),
+                                 dictationId: dictations.max())
+            do {
+                try db.write { db in
+                    try row.insert(db)
+                    var rule = Replacement(find: find, replace: replace, uses: 0, createdAt: Date())
+                    try rule.insert(db)
+                }
+            } catch {
+                HealthCounter.count(.historySaveFailed)
+                continue
+            }
+            learned += 1
+            reloadDictionary()
+        }
+        if learned > 0 { log.notice("learned \(learned, privacy: .public) from fixes") }
+        return learned
+    }
+
+    /// Takes back something learned: the replacement goes, and it isn't learned again unless the user asks.
+    func undoLearned(_ suggestion: Suggestion) {
+        guard let id = suggestion.id else { return }
+        _ = try? db.write { db in
+            try db.execute(sql: "DELETE FROM replacement WHERE find = ? AND replace = ?", arguments: [suggestion.find, suggestion.replace])
+            try db.execute(sql: "UPDATE suggestion SET status = 'declined' WHERE id = ?", arguments: [id])
         }
         reloadDictionary()
     }

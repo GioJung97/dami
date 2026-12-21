@@ -72,6 +72,8 @@ final class AppSettings: ObservableObject {
     @Published var saveAudio: Bool { didSet { defaults.set(saveAudio, forKey: "saveAudio") } }
     /// Watch pasted text for a fix made in place (v0.3 M2). On by default; only the pasted text is kept, on this Mac.
     @Published var learnFromFixes: Bool { didSet { defaults.set(learnFromFixes, forKey: "learnFromFixes") } }
+    /// Compare dictations with the prompts sent in Claude Code (v1.2 M3). Off by default: it reads `~/.claude`.
+    @Published var learnFromClaudeCode: Bool { didSet { defaults.set(learnFromClaudeCode, forKey: "learnFromClaudeCode") } }
     @Published var paused = false
     @Published var hasCompletedOnboarding: Bool { didSet { defaults.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") } }
     /// The setup step someone is on (`SetupStep`), so setup can continue after the app is reopened.
@@ -112,6 +114,7 @@ final class AppSettings: ObservableObject {
         audioRetentionDays = defaults.object(forKey: "audioRetentionDays") as? Int ?? 30
         saveAudio = defaults.bool(forKey: "saveAudio")
         learnFromFixes = defaults.object(forKey: "learnFromFixes") as? Bool ?? true
+        learnFromClaudeCode = defaults.bool(forKey: "learnFromClaudeCode")
         hasCompletedOnboarding = defaults.bool(forKey: "hasCompletedOnboarding")
         setupStep = defaults.integer(forKey: "setupStep")
         tourShown = defaults.bool(forKey: "tourShown")

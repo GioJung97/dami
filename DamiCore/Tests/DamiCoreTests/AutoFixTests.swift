@@ -92,4 +92,10 @@ final class AutoFixTests: XCTestCase {
     func testNoWordsMeansNotUnsure() {
         XCTAssertFalse(AutoFix.wasUnsure(of: "다미", words: []))
     }
+
+    func testAnEmptiedFieldLooksSent() {
+        XCTAssertTrue(PasteSpan.looksSent(""))
+        XCTAssertTrue(PasteSpan.looksSent(" \n"))
+        XCTAssertFalse(PasteSpan.looksSent("still typing"))
+    }
 }
