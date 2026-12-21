@@ -168,12 +168,31 @@ struct DictionaryView: View {
     private var suggestions: some View {
         let pending = store.suggestions.filter { $0.status == .pending }
         let declined = store.suggestions.filter { $0.status == .declined }
+        // Still a rule: one removed under Replacements isn't listed, and isn't learned again.
+        let learned = store.suggestions.filter { suggestion in
+            suggestion.source == "learned" && suggestion.status == .accepted
+                && store.replacements.contains { $0.find == suggestion.find && $0.replace == suggestion.replace }
+        }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("When you fix a word in History, Dami offers to fix it every time. Nothing changes until you say so.")
+                Text("When you fix a word in History, Dami offers to fix it every time. A word you fix where you pasted it, or before sending it in Claude Code, is learned by itself when it sounds like what Dami wrote and your other dictations don't say otherwise.")
                     .font(Theme.Font.footnote)
                     .foregroundStyle(Theme.ink2)
-                if pending.isEmpty && declined.isEmpty {
+                if !learned.isEmpty {
+                    Text("Learned from your fixes").font(Theme.Font.label).foregroundStyle(Theme.ink2)
+                    ForEach(learned) { suggestion in
+                        HStack {
+                            Text(suggestion.find)
+                            Image(systemName: "arrow.right").foregroundStyle(Theme.ink2)
+                            Text(suggestion.replace)
+                            Spacer()
+                            Button("Undo") { store.undoLearned(suggestion) }
+                                .buttonStyle(.secondaryKey)
+                        }
+                        .frame(maxWidth: 560)
+                    }
+                }
+                if pending.isEmpty && declined.isEmpty && learned.isEmpty {
                     Card {
                         Text("No suggestions yet").font(Theme.Font.sectionTitle)
                         Text("Fix a dictation in History, and a word you changed shows up here if you haven't answered it there.")

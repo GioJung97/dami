@@ -29,7 +29,7 @@ final class PasteWatcher {
 
     private enum Outcome: String { case edited, unchanged, spanLost, unreadable, notWatched, discarded }
     enum EndedBy: String {
-        case appChanged, fieldChanged, nextDictation, timeLimit, spanLost, secureInput, unreadable, off, notPasted, tooLarge
+        case appChanged, fieldChanged, fieldCleared, nextDictation, timeLimit, spanLost, secureInput, unreadable, off, notPasted, tooLarge
     }
 
     private struct Watch {
@@ -108,7 +108,7 @@ final class PasteWatcher {
         var savedFix = false
         if let fixed {
             savedFix = store.fix(watch.dictation, to: fixed, source: "auto")
-            if savedFix { store.suggestFromAutoFix(before: watch.dictation.displayText, after: fixed, dictation: watch.dictation) }
+            if savedFix { store.learnFromFixes() }
         }
         let secondsToEdit = watch.firstEdit.map { $0.timeIntervalSince(watch.started) }
         store.recordPasteWatch(
@@ -151,7 +151,8 @@ final class PasteWatcher {
             case .inside: if watch.firstEdit == nil { watch.firstEdit = Date() }
             case .lost:
                 current = watch
-                return finish(.spanLost)
+                // Sent: the last read still holds the text, fixes included. `lastValue` isn't moved to the empty field.
+                return finish(PasteSpan.looksSent(value) ? .fieldCleared : .spanLost)
             }
             watch.span = span
         } else if let span = PasteSpan.locate(watch.target.pasted, in: value, caret: FocusedField.caret(of: focused)) {

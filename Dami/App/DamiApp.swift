@@ -7,6 +7,7 @@ struct DamiApp: App {
 
     init() {
         AppSettings.shared.applyAppearance()
+        SentPromptWatcher.shared.start()
     }
 
     var body: some Scene {

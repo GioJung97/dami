@@ -75,6 +75,11 @@ public struct PasteSpan: Equatable, Sendable {
         return String(decoding: field[start..<end], as: UTF16.self)
     }
 
+    /// A chat box empties when its message is sent. The text read just before is then the text as sent, not a lost span.
+    public static func looksSent(_ value: String) -> Bool {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// A result much longer than the pasted text probably isn't the same text, and could hold something unrelated.
     public static func isPlausibleEdit(of before: String, to after: String) -> Bool {
         after.count <= before.count * 2 + 20

@@ -387,6 +387,16 @@ private struct PrivacySection: View {
             }
             .disabled(settings.retentionDays < 0)
             .onChange(of: settings.learnFromFixes) { if !settings.learnFromFixes { PasteWatcher.shared.finish(.off) } }
+            Toggle(isOn: $settings.learnFromClaudeCode) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Learn from what you send in Claude Code")
+                    Text("Dami compares each dictation with the prompt you sent in Claude Code, read from ~/.claude on this Mac, and saves what you changed in History. Only the part Dami wrote is kept, never the rest of the prompt.")
+                        .font(Theme.Font.footnote)
+                        .foregroundStyle(Theme.ink2)
+                }
+            }
+            .disabled(settings.retentionDays < 0)
+            .onChange(of: settings.learnFromClaudeCode) { if settings.learnFromClaudeCode { SentPromptWatcher.shared.checkSoon() } }
             if settings.saveAudio || audioBytes > 0 {
                 LabeledContent("Space used by recordings", value: ByteCountFormatter.string(fromByteCount: audioBytes, countStyle: .file))
             }

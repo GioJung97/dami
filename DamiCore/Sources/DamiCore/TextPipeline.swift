@@ -27,7 +27,7 @@ public struct ProcessedText: Equatable, Sendable {
 /// Turns a transcript into the text to paste.
 public enum TextPipeline {
     /// Recorded with each dictation, so results can be told apart when the rules change.
-    public static let version = "1"
+    public static let version = "2"
 
     /// - Parameter language: Whisper code of the detected language, e.g. "ko".
     public static func process(raw: String, mode: CleanupMode, language: String, rules: [ReplacementRule]) -> ProcessedText {

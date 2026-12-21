@@ -3,20 +3,22 @@ import XCTest
 
 final class CleanupRulesTests: XCTestCase {
     func testWhichRulesApply() {
-        XCTAssertEqual(CleanupRules.rules(forLanguage: "en"), [.englishFillers, .englishRepeats, .numberCorrection])
+        XCTAssertEqual(CleanupRules.rules(forLanguage: "en"), [.englishFillers, .englishRepeats, .numberCorrection, .pauseEllipsis])
         XCTAssertEqual(
             CleanupRules.rules(forLanguage: "ko"),
-            [.englishFillers, .englishRepeats, .numberCorrection, .koreanFillers, .koreanRepeats]
+            [.englishFillers, .englishRepeats, .numberCorrection, .koreanFillers, .koreanRepeats, .pauseEllipsis]
         )
         // Own script, no rules of its own yet: mixed sentences still get the English ones.
         for code in ["ja", "zh", "hi"] {
-            XCTAssertEqual(CleanupRules.rules(forLanguage: code), [.englishFillers, .englishRepeats, .numberCorrection], code)
+            XCTAssertEqual(
+                CleanupRules.rules(forLanguage: code), [.englishFillers, .englishRepeats, .numberCorrection, .pauseEllipsis], code
+            )
         }
-        // German "er" means "he", Portuguese "um" means "a".
+        // German "er" means "he", Portuguese "um" means "a": only the punctuation rule.
         for code in ["es", "fr", "de", "pt", "vi"] {
-            XCTAssertEqual(CleanupRules.rules(forLanguage: code), [], code)
+            XCTAssertEqual(CleanupRules.rules(forLanguage: code), [.pauseEllipsis], code)
         }
-        XCTAssertEqual(CleanupRules.rules(forLanguage: "ru"), [], "A language Whisper's own detection returned")
+        XCTAssertEqual(CleanupRules.rules(forLanguage: "ru"), [.pauseEllipsis], "A language Whisper's own detection returned")
     }
 
     func testReportsOnlyRulesThatChangedSomething() {
@@ -27,6 +29,38 @@ final class CleanupRulesTests: XCTestCase {
     func testOnlyAFillerLeavesNothing() {
         XCTAssertEqual(CleanupRules.apply(to: "Um.", language: "en").text, "")
         XCTAssertEqual(CleanupRules.apply(to: "음...", language: "ko").text, "")
+    }
+
+    func testPauseMarks() {
+        let cases: [(String, String, String)] = [
+            ("그래서... 내일 하자", "그래서 내일 하자", "ko"),
+            ("그래서… 내일 하자", "그래서 내일 하자", "ko"),
+            ("그래서 ... 내일 하자", "그래서 내일 하자", "ko"),
+            ("이거 Supabase... migration은 내일", "이거 Supabase migration은 내일", "ko"),
+            ("내일 하자...", "내일 하자.", "ko"),
+            ("내일 하자... ", "내일 하자.", "ko"),
+            ("뭐지...?", "뭐지?", "ko"),
+            ("좋아?... 그럼 가자", "좋아? 그럼 가자", "ko"),
+            ("...그래서 내일", "그래서 내일", "ko"),
+            ("첫 줄...\n둘째 줄", "첫 줄.\n둘째 줄", "ko"),
+            ("I think... we should go", "I think we should go", "en"),
+            ("I think... I should go", "I think I should go", "en"),
+            ("Okay... So we go.", "Okay. So we go.", "en"),
+            ("wait....... what", "wait what", "en"),
+            ("Bueno... vamos", "Bueno vamos", "es"),
+        ]
+        for (input, expected, language) in cases {
+            XCTAssertEqual(CleanupRules.apply(to: input, language: language).text, expected, input)
+        }
+        XCTAssertEqual(CleanupRules.apply(to: "내일 하자...", language: "ko").applied, [.pauseEllipsis])
+    }
+
+    func testPauseMarksLeftAlone() {
+        for input in ["pages 1...5", "a..b range", "src/../lib", "Version 1.2.3 is out.", "Range 1…5"] {
+            XCTAssertEqual(CleanupRules.apply(to: input, language: "en").text, input)
+        }
+        // Raw mode keeps everything.
+        XCTAssertEqual(TextPipeline.process(raw: "그래서... 내일", mode: .raw, language: "ko", rules: []).final, "그래서... 내일")
     }
 
     func testRepairTouchesNothingElse() {
