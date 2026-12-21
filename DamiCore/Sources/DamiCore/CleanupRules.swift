@@ -9,6 +9,7 @@ public enum CleanupRules {
         case englishRepeats = "en.repeats"
         case koreanRepeats = "ko.repeats"
         case numberCorrection = "numbers.correction"
+        case pauseEllipsis = "pause.ellipsis"
 
         /// What it did, for History.
         public var summary: String {
@@ -16,6 +17,7 @@ public enum CleanupRules {
             case .englishFillers, .koreanFillers: "Removed filler words."
             case .englishRepeats, .koreanRepeats: "Removed a repeated word."
             case .numberCorrection: "Kept the corrected number."
+            case .pauseEllipsis: "Removed a pause mark (…)."
             }
         }
     }
@@ -29,11 +31,13 @@ public enum CleanupRules {
     /// Which rules apply to a dictation. German "er" means "he" and Portuguese "um" means "a", so
     /// Latin-script languages get nothing. A language with its own script gets the English rules too,
     /// since its sentences can mix in English. Only English and Korean have rules of their own so far.
+    /// The pause mark rule touches only punctuation, so every language gets it, last, after a filler has
+    /// taken its own "..." with it.
     public static func rules(forLanguage language: String) -> [Rule] {
         let english: [Rule] = [.englishFillers, .englishRepeats, .numberCorrection]
-        if language == "en" { return english }
-        guard SpokenLanguage.find(language)?.script != nil else { return [] }
-        return language == "ko" ? english + [.koreanFillers, .koreanRepeats] : english
+        if language == "en" { return english + [.pauseEllipsis] }
+        guard SpokenLanguage.find(language)?.script != nil else { return [.pauseEllipsis] }
+        return (language == "ko" ? english + [.koreanFillers, .koreanRepeats] : english) + [.pauseEllipsis]
     }
 
     public static func apply(to text: String, language: String) -> Outcome {
@@ -56,6 +60,7 @@ public enum CleanupRules {
         case .englishRepeats: removeRepeats(englishRepeatable, in: text)
         case .koreanRepeats: removeRepeats(koreanRepeatable, in: text)
         case .numberCorrection: correctNumbers(in: text)
+        case .pauseEllipsis: removePauseMarks(in: text)
         }
     }
 
@@ -175,5 +180,50 @@ public enum CleanupRules {
         let pattern = #"(?<![\p{L}\p{N}_\-./])"# + number + #"[ \t]*,[ \t]*"# + marker + #"[ \t]*,?[ \t]+("# + number + ")"
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
         return regex.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: "$1")
+    }
+
+    // MARK: Pause marks
+
+    /// Whisper writes "..." or "…" where the speaker paused (in the owner's dictations, before 7–12 s of
+    /// silence), not something they meant to type. Mid-sentence it goes: "그래서... 내일" → "그래서 내일". At the
+    /// end, or before a capitalized word that starts a new sentence, it becomes a period. Before other
+    /// punctuation it just goes: "뭐지...?" → "뭐지?". Between digits it's a range and stays: "1...5".
+    private static func removePauseMarks(in text: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: #"[ \t]*(?:(?<!\.)\.{3,}|…+)[ \t]*"#) else { return text }
+        let result = NSMutableString(string: text)
+        func character(_ index: Int) -> Character? {
+            guard index >= 0, index < result.length else { return nil }
+            return Character(result.substring(with: NSRange(location: index, length: 1)))
+        }
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: result.length)).reversed() {
+            let range = match.range
+            let previous = character(range.location - 1), next = character(range.location + range.length)
+            if previous?.isNumber == true, next?.isNumber == true { continue }
+            let replacement: String
+            if previous == nil || previous!.isNewline {
+                // "...그래서" at the start of the text or a line.
+                replacement = ""
+            } else if ".,?!;:。？！".contains(previous!) {
+                // "?..." keeps its own mark.
+                replacement = next == nil || next!.isNewline ? "" : " "
+            } else if next == nil || next!.isNewline {
+                replacement = "."
+            } else if ".,?!;:)\"'’”。？！".contains(next!) {
+                replacement = ""
+            } else if next!.isUppercase, startsNewSentence(result, after: range.location + range.length) {
+                replacement = ". "
+            } else {
+                replacement = " "
+            }
+            result.replaceCharacters(in: range, with: replacement)
+        }
+        return result as String
+    }
+
+    /// A capital letter after a pause starts a sentence, except "I" and "I'm", which are capitalized anyway.
+    private static func startsNewSentence(_ text: NSMutableString, after location: Int) -> Bool {
+        let rest = text.substring(from: location)
+        let word = rest.prefix { $0.isLetter || $0 == "'" || $0 == "’" }
+        return !(word == "I" || word.hasPrefix("I'") || word.hasPrefix("I’"))
     }
 }
