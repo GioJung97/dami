@@ -160,6 +160,10 @@ are byte for byte the same, so the first window and a run without the prompt reu
 unchanged. First samples: transcription about 0.52 s against about 0.8 s before, total 1.25 s against 1.5 s; the latency log shows
 `reused=1`.
 
+**Not fixed for recordings over 30 s (found 2026-12-19).** Since 1.1.0, 14 of 16 of those show `reused=0`, so the first window is
+still encoded twice, about 0.4 s each time. The other two were compared runs, which reused each other's. Likely cause, not checked:
+WhisperKit splits long audio at a pause, so its first window isn't the 30 s that detection encoded.
+
 ## English dictations sometimes come back empty on the first run (2026-11-06)
 
 Found in v0.4 M1. Both English dictations among 11 samples came back empty with the vocabulary prompt and were recovered by the
@@ -242,6 +246,11 @@ benchmark has only short read clips (about 10 s) and doesn't show this; a fix ne
 Also seen, not explained: the owner's two Korean dictations over 2 minutes came out at 0.5 and 1.0 syllables per second, against
 about 3.4 for every shorter length. Two samples, and long pauses could explain it; no audio was kept to check.
 
+**Measured on the owner's saved audio (2026-12-19, `bench/lideval`, numbers only, nothing kept).** Of 40 clips over 4 s, 7 had both a
+clearly English and a clearly Korean 4 s window (margin above 3 and below -3), and 4 of those were under 30 s. So splitting only at
+30 s isn't enough. Forced to English, most Korean clips came out with no Hangul at all. One person, 46 clips: a sanity check, not
+something to tune on.
+
 ## Korean sometimes comes out in 존댓말 when said in 반말 (2026-11-17)
 
 Reported by the owner: now and then a Korean dictation comes out polite (…요, …니다). Not language detection: detection only picks
@@ -251,3 +260,9 @@ and with no prompt the polite share was about the same (29% of sentences). So it
 is unknown: there is no ground truth (no dictation marked "This is what I said", audio saving off since 2026-11-07). To measure:
 save audio, and fix or mark each case seen. Wording, not meaning; not blocking.
 
+## Fixes made in cmux and Terminal aren't learned (2026-12-19)
+
+Learning from fixes after pasting reads the field through Accessibility. Since 1.1.0, all 94 dictations in cmux were `unreadable`,
+and 17 of 19 in Terminal lost the pasted span; 1 fix was caught in 128 dictations. cmux gives nothing to read, so for the owner's
+main app only a fix made in Dami itself can be recorded. Proposed, not decided: a shortcut that opens the last dictation in a small
+window to fix.
