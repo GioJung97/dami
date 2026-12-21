@@ -16,7 +16,7 @@
 Speech recognition runs on your Mac with [WhisperKit](https://github.com/argmaxinc/WhisperKit). There's no account and no
 subscription, and your voice isn't uploaded. English words in a sentence in your other language stay in English.
 
-It's an early version, built for its author's daily use. It learns from your fixes, and only changes what you approve.
+It's an early version, built for its author's daily use. It learns from the fixes you make anyway, and everything it learns can be undone.
 The name comes from Korean 담다, "to hold, to put in": it holds what you say. Formerly called LocalFlow.
 
 ## Install
@@ -77,17 +77,27 @@ Run the tests with `swift test --package-path DamiCore`.
 
 ## Learning from your fixes
 
-Dami doesn't retrain Whisper. It learns around it, and only changes anything when you approve.
+Dami doesn't retrain Whisper. It learns around it, from fixes you make where you're already writing, and everything it learns
+by itself is listed with Undo.
 
 - **Fix in History.** Open a dictation, choose Fix…, and save what you meant. History, search, Copy and paste again use the fix,
   with the pasted text kept below it. The pencil on a Recent item in the menu opens the same box.
 - **Fixes where you pasted.** In apps whose text Accessibility can read (Notes, browser text boxes, Terminal), a fix you make to the
   pasted text within 2 minutes is saved the same way. It stops watching when you switch app or field, dictate again, or a password
-  field is in use. Some apps can't be read, such as cmux and Google Docs; use Fix in History there.
-- **Suggestions.** After a fix that changes one to three words, Dami asks "Always fix X → Y?", with how many past dictations
-  have it and which words it would touch. Approving adds a Replacement for future dictations. "Not this" isn't asked again. Fixes
-  seen where you pasted need the same fix twice, on a word Whisper was unsure of, and wait in Dictionary › Suggestions. One-syllable
-  Korean fixes aren't suggested, since a rule like "세 → 네" is too likely to hit something else.
+  field is in use, and when a chat box empties on send it keeps what was there just before. Some apps can't be read, such as cmux
+  and Google Docs.
+- **What you send in Claude Code.** Off by default (Settings → Privacy). Claude Code keeps every prompt you send in `~/.claude`.
+  With this on, Dami compares each dictation with the prompt sent within 15 minutes, and saves what you changed in Dami's part as
+  a fix. The rest of the prompt is never stored. This covers terminals such as cmux. Checked every 5 minutes, so a fix shows up in
+  History 15 to 20 minutes later.
+- **Learned by itself.** A fix that replaces one to three words with words that sound alike ("다미" → "Dami") becomes a Replacement
+  without asking, unless a dictation you sent or kept unchanged has the same words; then it only applies next to the word it was
+  fixed beside, or not at all. Changes that sound nothing like the original are taken as a change of mind and ignored, and so are
+  deletions. A change within Korean is learned once it's been seen twice, since rewording looks the same. Learned ones are listed
+  in Dictionary › Suggestions › Learned; Undo removes one and it isn't learned again.
+- **Suggestions.** After a fix in History that changes one to three words, Dami asks "Always fix X → Y?", with how many past
+  dictations have it and which words it would touch. Approving adds a Replacement for future dictations. "Not this" isn't asked
+  again. One-syllable Korean fixes aren't suggested or learned, since a rule like "세 → 네" is too likely to hit something else.
 - **This is what I said.** On a dictation with saved audio, it marks the text as a correct transcript and keeps the audio past
   retention, until you unmark or delete it. These pairs are for testing accuracy later.
 - **How Replacements match.** Whole words, ignoring case, in languages that put spaces between words. Korean also matches with up
@@ -107,6 +117,8 @@ Dami doesn't retrain Whisper. It learns around it, and only changes anything whe
 - **Learn from fixes** is on by default and can be turned off in Settings → Privacy. Of the field it reads, it keeps only the text
   it pasted and what that became, never the text around it, and nothing from password fields. Fixes are deleted with their
   dictation, and follow the history setting.
+- **Learn from what you send in Claude Code** is off by default. When on, Dami reads Claude Code's session files in `~/.claude/projects`
+  on this Mac, and keeps only the part of a sent prompt that was its own dictation, as a fix.
 - Deleting history overwrites the deleted text in the database file. **Delete all history** also removes the backup and rewrites
   the file.
 - Before the database format changes in an update, a backup copy is made next to it (`Dami.backup.sqlite`). It's deleted 7

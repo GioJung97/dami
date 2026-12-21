@@ -42,6 +42,9 @@ speak English plus one other language (Korean is the tested one) or both mixed, 
 - **Design (JD2 "Notebook with keys") is built and merged into `v1.0`** (owner, 2026-11-08). Spec:
   `docs/design/spec.md`. All colours, fonts and sizes come from `Dami/UI/Theme/`; no literal values in views. Theme, key color and
   light/dark are user settings. App icon: `scripts/make-icon.swift`; README GIF: `scripts/make-readme-demo.swift` (made-up text).
+- **v1.2 is released as 1.2.0** (owner, 2026-12-21): fixes are learned with no approval step, from prompts sent in Claude Code
+  (opt-in) and fixes where pasted, checked on the user's text history, listed with Undo. Next candidate: splitting a long dictation
+  by language.
 - **v1.1 is released as 1.1.0** (owner, 2026-11-17): unsure language detection transcribes both and keeps the more confident
   text; HUD on every desktop. Next candidate: splitting a long dictation by language (`docs/known-issues.md`).
 - **v1.0 is released as 1.0.0** (owner, 2026-11-08): merged to `main`, tag `v1.0.0`, GitHub Release with the `.dmg`. Before it:

@@ -381,6 +381,10 @@ the Roadmap at the top.
 - **Status (2026-11-17): v1.1 finished as 1.1.0 and merged to `main`** (owner). Two days of daily use: 11 of 37 dictations unsure
   and compared, none slow after the no-retry fix. Waived: a long dictation that switches language still comes out in the first
   30 s's language (not caused by v1.1; next candidate is splitting by language). See `docs/plans/v1.1.md` §4.
+- **Status (2026-12-21): v1.2 finished as 1.2.0 and merged to `main`** (owner). Pause marks removed in Light mode; long recordings
+  that start in the second language encode once; fixes are learned with no step: from prompts sent in Claude Code (opt-in), from
+  chat boxes that empty on send, checked on the user's text history and applied with Undo. "A few days with nothing pasted wrongly"
+  waived, unverified. Splitting by language moved after 1.2.0. See `docs/plans/v1.2.md` §4.
 
 ### Phase 3 — Cleanup (2–3 days)
 - Rules layer (fillers, repeats).
