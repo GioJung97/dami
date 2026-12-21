@@ -161,8 +161,9 @@ unchanged. First samples: transcription about 0.52 s against about 0.8 s before,
 `reused=1`.
 
 **Not fixed for recordings over 30 s (found 2026-12-19).** Since 1.1.0, 14 of 16 of those show `reused=0`, so the first window is
-still encoded twice, about 0.4 s each time. The other two were compared runs, which reused each other's. Likely cause, not checked:
-WhisperKit splits long audio at a pause, so its first window isn't the 30 s that detection encoded.
+still encoded twice, about 0.4 s each time. The other two were compared runs, which reused each other's. Cause: WhisperKit
+cuts long audio at a pause, so its first window isn't the 30 s that detection encoded. **Fixed in v1.2 (2026-12-21)** for recordings
+that start in the second language; the ones that start in English still encode one window more (`docs/plans/v1.2.md` M2).
 
 ## English dictations sometimes come back empty on the first run (2026-11-06)
 
@@ -250,6 +251,14 @@ about 3.4 for every shorter length. Two samples, and long pauses could explain i
 clearly English and a clearly Korean 4 s window (margin above 3 and below -3), and 4 of those were under 30 s. So splitting only at
 30 s isn't enough. Forced to English, most Korean clips came out with no Hangul at all. One person, 46 clips: a sanity check, not
 something to tune on.
+
+**Tried while fixing the double encoding (2026-12-21), not kept.** 6 clips of 40–90 s joined from public data, English first and then
+Korean. Today 5 of them are taken as English, and most or all of the Korean is lost. Letting only the first window decide made it
+worse. Letting any later window that is clearly Korean decide brought the Korean back in all 6: 3 got clearly better (error 0.31 →
+0.12, 0.15 → 0.07, 0.56 → 0.14), 1 stayed the same, and 2 got much worse (0.13 → 0.72, 0.18 → 0.84), because the English part was then
+translated into Korean. So one language for the whole recording fails either way, and each part needs its own. What helps: pure
+English was never clearly the second language (0 of 1,600 public clips, 0 of about 7,700 4 s windows), so a clear Korean part can be
+trusted.
 
 ## Korean sometimes comes out in 존댓말 when said in 반말 (2026-11-17)
 

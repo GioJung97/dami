@@ -185,7 +185,7 @@ actor Transcriber {
             language = forced
         } else if let second = options.secondLanguage {
             do {
-                let detection = try await detectLanguage(whisper, audio, among: ["en", second.code])
+                let detection = try await detectLanguageReusingFirstWindow(whisper, audio, among: ["en", second.code])
                 language = detection.code
                 unsure = Self.unsureMargins.contains(detection.margin)
             } catch is CancellationError {
@@ -297,6 +297,23 @@ actor Transcriber {
             runs += 1
         }
         return (run, language, prompt, vocabulary, runs)
+    }
+
+    /// Over 30 s, WhisperKit cuts the recording at a pause between 15 and 30 s (`chunkingStrategy: .vad` in `run`), so its first
+    /// window isn't the first 30 s that detection hears, and detection's encoding couldn't be reused (v1.2). Hear that window first:
+    /// when it is clearly the second language, that settles it. Otherwise the first 30 s decide, as before: the window can end before
+    /// the second language starts, and English forced on that would lose it. That costs no more than before, since the window's
+    /// encoding is reused either way. Letting later windows decide was tried and not kept (`docs/known-issues.md`, 2026-12-21).
+    private func detectLanguageReusingFirstWindow(_ whisper: WhisperKit, _ audio: [Float], among codes: [String]) async throws -> (code: String, margin: Float) {
+        let window = whisper.featureExtractor.windowSamples ?? 480_000
+        if audio.count > window {
+            let chunker = VADAudioChunker(vad: whisper.voiceActivityDetector ?? EnergyVAD())
+            if let first = try await chunker.chunkAll(audioArray: audio, maxChunkLength: window, decodeOptions: nil).first {
+                let detection = try await detectLanguage(whisper, first.audioSamples, among: codes)
+                if detection.margin < Self.unsureMargins.lowerBound { return detection }
+            }
+        }
+        return try await detectLanguage(whisper, audio, among: codes)
     }
 
     /// Whisper's own detection picks from all 99 languages, so Korean is sometimes heard as Japanese.
@@ -433,14 +450,24 @@ enum ModelProblem: Error, Equatable, Sendable {
     var actionTitle: String { needsRedownload ? "Re-download" : "Retry" }
 }
 
-/// Remembers the encoder's output for the last window it encoded, so the same audio isn't encoded twice: once to tell the two
-/// languages apart and again by WhisperKit for the first window, or again for a run without the prompt (v1.0 M2, about 0.4 s
-/// each). A window counts as the same only if its mel features are equal byte for byte. Cleared around every dictation.
-final class ReusingAudioEncoder: AudioEncoding {
+/// Remembers the encoder's output for a dictation's windows, so the same audio isn't encoded twice: once to tell the two
+/// languages apart and again by WhisperKit for the first window, or again for a run in the other language or without the prompt
+/// (v1.0 M2, about 0.4 s each). A window counts as the same only if its mel features are equal byte for byte. Cleared around every
+/// dictation.
+///
+/// WhisperKit transcribes the windows of a long recording at the same time, so everything stored is behind a lock, and features
+/// and output are kept as one pair (v1.2).
+final class ReusingAudioEncoder: AudioEncoding, @unchecked Sendable {
+    private struct State {
+        var windows: [(features: Data, output: any AudioEncoderOutputType)] = []
+        var reused = 0
+    }
+
+    /// About 5 MB each. Windows after these are encoded again when needed.
+    private static let maxWindows = 8
+
     private let base: any AudioEncoding
-    private var lastFeatures: Data?
-    private var lastOutput: (any AudioEncoderOutputType)?
-    private(set) var reused = 0
+    private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
     init(base: any AudioEncoding) {
         self.base = base
@@ -448,22 +475,25 @@ final class ReusingAudioEncoder: AudioEncoding {
 
     var embedSize: Int? { base.embedSize }
 
+    var reused: Int { state.withLockUnchecked { $0.reused } }
+
     func encodeFeatures(_ features: any FeatureExtractorOutputType) async throws -> (any AudioEncoderOutputType)? {
-        let key = (features as? MLMultiArray).map(Self.bytes)
-        if let key, key == lastFeatures, let lastOutput {
-            reused += 1
-            return lastOutput
+        guard let key = (features as? MLMultiArray).map(Self.bytes) else { return try await base.encodeFeatures(features) }
+        let known = state.withLockUnchecked { state -> (any AudioEncoderOutputType)? in
+            guard let window = state.windows.first(where: { $0.features == key }) else { return nil }
+            state.reused += 1
+            return window.output
         }
-        let output = try await base.encodeFeatures(features)
-        lastFeatures = key
-        lastOutput = output
+        if let known { return known }
+        guard let output = try await base.encodeFeatures(features) else { return nil }
+        state.withLockUnchecked { state in
+            if state.windows.count < Self.maxWindows { state.windows.append((key, output)) }
+        }
         return output
     }
 
     func clear() {
-        lastFeatures = nil
-        lastOutput = nil
-        reused = 0
+        state.withLockUnchecked { $0 = State() }
     }
 
     private static func bytes(_ array: MLMultiArray) -> Data {
