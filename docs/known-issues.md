@@ -275,3 +275,8 @@ Learning from fixes after pasting reads the field through Accessibility. Since 1
 and 17 of 19 in Terminal lost the pasted span; 1 fix was caught in 128 dictations. cmux gives nothing to read, so for the owner's
 main app only a fix made in Dami itself can be recorded. Proposed, not decided: a shortcut that opens the last dictation in a small
 window to fix.
+
+**Corrected 2026-12-21.** The cause is Accessibility, not Input Monitoring (which only sees key presses). "Only a fix in Dami" was
+wrong: Claude Code keeps every sent prompt, after the user's fixes, and 113 of 515 cmux/Terminal dictations matched one (59 of 74 in
+December). `cmux read-screen` also returns the screen from inside cmux; whether Dami may use it from outside wasn't checked. The
+shortcut was replaced by learning from sent prompts: `docs/plans/v1.2.md` M3.
