@@ -373,7 +373,7 @@ private struct PrivacySection: View {
             .disabled(settings.retentionDays < 0)
             if settings.saveAudio {
                 Picker("Keep recordings for", selection: $settings.audioRetentionDays) {
-                    ForEach(AppSettings.audioRetentionChoices, id: \.self) { Text("\($0) days").tag($0) }
+                    ForEach(AppSettings.audioRetentionChoices, id: \.days) { Text($0.label).tag($0.days) }
                 }
                 .onChange(of: settings.audioRetentionDays) { prune() }
             }

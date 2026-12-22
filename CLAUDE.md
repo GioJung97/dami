@@ -42,6 +42,7 @@ speak English plus one other language (Korean is the tested one) or both mixed, 
 - **Design (JD2 "Notebook with keys") is built and merged into `v1.0`** (owner, 2026-11-08). Spec:
   `docs/design/spec.md`. All colours, fonts and sizes come from `Dami/UI/Theme/`; no literal values in views. Theme, key color and
   light/dark are user settings. App icon: `scripts/make-icon.swift`; README GIF: `scripts/make-readme-demo.swift` (made-up text).
+- **1.2.1 is released** (owner, 2026-12-22): recordings can be kept for a year or forever.
 - **v1.2 is released as 1.2.0** (owner, 2026-12-21): fixes are learned with no approval step, from prompts sent in Claude Code
   (opt-in) and fixes where pasted, checked on the user's text history, listed with Undo. Next candidate: splitting a long dictation
   by language.

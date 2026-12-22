@@ -109,7 +109,7 @@ by itself is listed with Undo.
 - Speech and text stay on your Mac. The network is only used to download the speech model.
 - Text history is stored unencrypted in `~/Library/Application Support/Dami/` until you delete it. By default it's
   kept forever. You can change that in Settings → Privacy, including turning history off.
-- Audio is only saved if you turn that on. It's kept for 7, 30 or 90 days.
+- Audio is only saved if you turn that on. It's kept for 7, 30 or 90 days, a year, or forever, as you choose.
 - Clipboard: pasting briefly uses the clipboard, then restores what was there. That temporary text is marked so clipboard
   history apps can skip it, if they honor the marker. When there's nowhere to paste, the text stays on the clipboard as a
   normal copy.
