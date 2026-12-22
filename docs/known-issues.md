@@ -280,3 +280,10 @@ window to fix.
 wrong: Claude Code keeps every sent prompt, after the user's fixes, and 113 of 515 cmux/Terminal dictations matched one (59 of 74 in
 December). `cmux read-screen` also returns the screen from inside cmux; whether Dami may use it from outside wasn't checked. The
 shortcut was replaced by learning from sent prompts: `docs/plans/v1.2.md` M3.
+
+## A fix is missed when a Claude Code prompt is stopped, fixed and sent again (2026-12-22)
+
+The sent prompt with the most of the dictation's words is chosen, so the untouched first copy (100 %) beats the fixed one, and the
+dictation is recorded as `unchanged`. Found by reading `SentPrompt.bestMatch`; not yet covered by a test. Proposed, not decided: among
+nearly identical prompts, take the last one sent. Also discussed: recording at the moment of sending instead of 15 to 20 minutes
+later. Details: `docs/sessions/2026-12-22-sent-prompt-timing.md`.
