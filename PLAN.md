@@ -292,8 +292,8 @@ Before relying on it for later decisions (speech model choice, accuracy changes)
   cover the Swift pipeline, restricted language detection, the 0.2 s tail or word timing.
 - **The clips are one sentence each, while real dictations run longer** (median 17 s in 10 dictations, a small sample).
   The larger set must include long ones.
-- **Saved recordings expire after 90 days.** Copy the ones chosen for eval into `bench/clips/` before then. They are
-  stored unencrypted, at about 2 MB per minute.
+- **Saved recordings expire** after the time set in Settings (the owner's: 90 days until 2026-12-22, now a year). Copy the ones
+  chosen for eval into `bench/clips/` before then. They are stored unencrypted, at about 2 MB per minute.
 - **Compare mics only after the Bluetooth problem is looked at** (`docs/plans/v0.2.md`, later list). AirPods recording
   isn't reliable yet.
 - **Not decided: who writes the correct text.** The owner by hand is the most accurate. Whisper drafts for the owner to fix
@@ -385,6 +385,8 @@ the Roadmap at the top.
   that start in the second language encode once; fixes are learned with no step: from prompts sent in Claude Code (opt-in), from
   chat boxes that empty on send, checked on the user's text history and applied with Undo. "A few days with nothing pasted wrongly"
   waived, unverified. Splitting by language moved after 1.2.0. See `docs/plans/v1.2.md` §4.
+- **Status (2026-12-22): 1.2.1 released** (owner). Recordings can be kept for a year or forever, so they are still there for later
+  evaluation. Nothing else changed.
 
 ### Phase 3 — Cleanup (2–3 days)
 - Rules layer (fillers, repeats).

@@ -36,8 +36,11 @@ final class AppSettings: ObservableObject {
 
     /// Days to keep history. 0 = forever, -1 = don't keep.
     static let retentionChoices: [(days: Int, label: String)] = [(7, "7 days"), (30, "30 days"), (0, "Forever"), (-1, "Don't keep")]
-    /// Days to keep saved recordings, separate from text.
-    static let audioRetentionChoices = [7, 30, 90]
+    /// Days to keep saved recordings, separate from text. Forever is 100 years, not 0: pruning reads 0 as "older than now" and would
+    /// delete every recording, in versions before 1.2.1 too.
+    static let audioRetentionChoices: [(days: Int, label: String)] = [
+        (7, "7 days"), (30, "30 days"), (90, "90 days"), (365, "1 year"), (36_500, "Forever"),
+    ]
 
     private let defaults = UserDefaults.standard
 
