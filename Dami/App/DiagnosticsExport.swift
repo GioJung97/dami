@@ -8,8 +8,7 @@ enum DiagnosticsExport {
     static func report(modelReady: Bool) -> String {
         let settings = AppSettings.shared
         let defaults = UserDefaults.standard
-        let info = Bundle.main.infoDictionary ?? [:]
-        let version = "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
+        let version = AppInfo.versionText
         let os = ProcessInfo.processInfo.operatingSystemVersion
         let database = Store.shared.diagnostics()
         let devices = InputDevices.shared

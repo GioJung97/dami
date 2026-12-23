@@ -258,7 +258,7 @@ private struct HistoryDetail: View {
                 if audioURL != nil {
                     confirmRow
                 }
-                Text(String(format: "Transcribed in %.2f s", dictation.latencySeconds))
+                Text(String(format: "Transcribed in %.2f s", dictation.latencySeconds) + (dictation.appVersion.map { " · Dami \($0)" } ?? ""))
                     .font(Theme.Font.mono)
                     .foregroundStyle(Theme.ink2)
             }

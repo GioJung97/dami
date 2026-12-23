@@ -43,6 +43,10 @@ struct Dictation: Codable, Identifiable, FetchableRecord, MutablePersistableReco
     /// The text that was marked as what they said.
     var confirmedText: String? = nil
 
+    // Since 1.2.2.
+    /// The Dami build that made this dictation, e.g. "1.2.2 (8)". Null on older rows.
+    var appVersion: String? = nil
+
     static let databaseTableName = "dictation"
 
     mutating func didInsert(_ inserted: InsertionSuccess) { id = inserted.rowID }
@@ -293,6 +297,11 @@ final class Store: ObservableObject {
                 t.column("createdAt", .datetime).notNull()
                 t.belongsTo("dictation", onDelete: .setNull)
                 t.uniqueKey(["find", "replace"])
+            }
+        }
+        migrator.registerMigration("v5") { db in
+            try db.alter(table: "dictation") { t in
+                t.add(column: "appVersion", .text)
             }
         }
         return migrator

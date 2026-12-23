@@ -13,7 +13,7 @@ struct SettingsView: View {
 
     enum Tab: String, CaseIterable, Identifiable {
         case general = "General", shortcut = "Shortcut", language = "Language", models = "Models"
-        case privacy = "Privacy", sync = "Sync"
+        case privacy = "Privacy", sync = "Sync", about = "About"
         var id: String { rawValue }
     }
 
@@ -48,6 +48,7 @@ struct SettingsView: View {
                     case .models: ModelsSection(controller: controller)
                     case .privacy: PrivacySection(controller: controller)
                     case .sync: sync
+                    case .about: AboutSection()
                     }
                 }
                 .formStyle(.grouped)
@@ -332,6 +333,28 @@ enum MemoryInfo {
         let name = String(cString: chip).replacingOccurrences(of: "Apple ", with: "")
         let gigabytes = ProcessInfo.processInfo.physicalMemory / 1_073_741_824
         return "\(name) · \(gigabytes) GB"
+    }
+}
+
+// MARK: - About
+
+private struct AboutSection: View {
+    var body: some View {
+        Section("Dami") {
+            LabeledContent("Version", value: AppInfo.versionText)
+            LabeledContent("Speech model", value: Transcriber.modelDisplayName)
+            LabeledContent("Cleanup rules", value: "Version \(TextPipeline.version)")
+        }
+        Section {
+            HStack {
+                Text("New versions are posted on GitHub.")
+                Spacer()
+                Button("Open Releases") { AppInfo.openReleases() }
+            }
+        } footer: {
+            Text("Dami doesn't check for updates by itself, so it never goes online for this. Compare the version above with the newest release. To get an email when one is out, use Watch → Custom → Releases on the GitHub page.")
+                .foregroundStyle(Theme.ink2)
+        }
     }
 }
 

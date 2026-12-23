@@ -215,7 +215,8 @@ final class DictationProcessor {
             modelName: Transcriber.modelName,
             pipelineVersion: TextPipeline.version,
             inputTransport: job.inputTransport,
-            wordsJSON: result.words.isEmpty ? nil : Self.json(result.words)
+            wordsJSON: result.words.isEmpty ? nil : Self.json(result.words),
+            appVersion: AppInfo.versionText
         ), audio: job.audio, uses: processed.replacementUses)
         if case .pasted = insertion {
             PasteWatcher.shared.watch(saved, target: target)
