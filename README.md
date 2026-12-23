@@ -69,6 +69,8 @@ Run the tests with `swift test --package-path DamiCore`.
   ("3, no, 4" becomes "4"), and applies your Dictionary. **Raw** pastes exactly what Whisper wrote.
 - Dami lives in the menu bar (a speech bubble). Its menu has your recent dictations, the language and cleanup choices, and
   **Open Dami…** for Home, History, Dictionary and Settings.
+- Settings › About shows the version. Dami doesn't check for updates; **Open Releases** opens this page's releases, and
+  GitHub's Watch → Custom → Releases sends an email when a new one is out.
 - Settings › General › Appearance: a theme (paper and ink), a key color, and light, dark or follow the Mac.
 - After setup, a quick tour walks you through a first dictation, the menu and the main window. Take it again from
   Settings › General › Quick tour.

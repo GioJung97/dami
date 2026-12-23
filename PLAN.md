@@ -387,6 +387,9 @@ the Roadmap at the top.
   waived, unverified. Splitting by language moved after 1.2.0. See `docs/plans/v1.2.md` §4.
 - **Status (2026-12-22): 1.2.1 released** (owner). Recordings can be kept for a year or forever, so they are still there for later
   evaluation. Nothing else changed.
+- **Status (2026-12-23): 1.2.2 released** (owner). Settings → About shows the version, speech model and cleanup rules version,
+  with a button that opens GitHub Releases in the browser (no update check: Dami stays offline, owner's choice). Each dictation
+  stores the build that made it (`appVersion`, migration v5), so saved recordings can be traced to a version; older rows are null.
 
 ### Phase 3 — Cleanup (2–3 days)
 - Rules layer (fillers, repeats).
